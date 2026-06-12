@@ -9,6 +9,7 @@ interface ResultRow {
   deliveryNo: string
   rawDeliveryNo: string
   product: string
+  customer: string
   status: VerifyStatus
   matchedDeliveryNo: string | null
   note: string | null
@@ -294,6 +295,7 @@ export default function Home() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-gray-50 text-left">
+                  <th className="px-2 py-2">고객</th>
                   <th className="px-2 py-2">배달번호</th>
                   <th className="px-2 py-2">수거제품</th>
                   <th className="px-2 py-2">판정</th>
@@ -307,6 +309,7 @@ export default function Home() {
                   const st = effective(r)
                   return (
                     <tr key={r.id} className="border-b hover:bg-gray-50">
+                      <td className="px-2 py-1.5">{r.customer || '—'}</td>
                       <td className="px-2 py-1.5 font-mono">{r.rawDeliveryNo || '—'}</td>
                       <td className="px-2 py-1.5">{r.product}</td>
                       <td className="px-2 py-1.5">
@@ -332,7 +335,7 @@ export default function Home() {
                 })}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-2 py-6 text-center text-gray-400">
+                    <td colSpan={7} className="px-2 py-6 text-center text-gray-400">
                       해당 결과 없음
                     </td>
                   </tr>

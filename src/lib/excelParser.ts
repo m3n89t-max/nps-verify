@@ -26,6 +26,13 @@ export function normalizeDeliveryNo(v: unknown): string {
   return digits.replace(/^0+/, '')
 }
 
+/** 날짜 키 정규화: Date→YYYY-MM-DD, 그 외는 trim 문자열 (동일 파일 내 동일날짜 그룹핑용) */
+export function normalizeDateKey(v: unknown): string {
+  if (v === null || v === undefined) return ''
+  if (v instanceof Date) return v.toISOString().slice(0, 10)
+  return String(v).trim()
+}
+
 export interface ParsedRow {
   rowNo: number
   cells: unknown[]
@@ -131,18 +138,22 @@ export function parseZlek50060(buf: Buffer): SapRow[] {
 // ─────────────────────── ZRLEK51270 ───────────────────────
 
 export interface DispatchRow {
-  deliveryNo: string
+  deliveryNo: string // P열 delivery (정규화)
   rawDeliveryNo: string
-  groupKey: string | null
+  customer: string // V열 Customer (고객명)
+  groupKey: string | null // 2차 묶음키 = 고객 + G/I date (같은 고객·같은 날)
   rowNo: number
 }
 
 /**
- * @param groupCol 동일 고객 묶음 열 문자 (기본 "V" = Customer). 미지정 시 그룹 매칭 생략.
+ * @param groupCol 동일 고객 열 문자 (기본 "V" = Customer)
+ * @param dateCol  G/I date 열 문자 (기본 "L") — "같은 날" 판정용
+ * 2차 그룹키 = `고객|날짜`. 둘 중 하나라도 없으면 그룹 매칭 제외(null).
  */
-export function parseZrlek51270(buf: Buffer, groupCol?: string): DispatchRow[] {
+export function parseZrlek51270(buf: Buffer, groupCol = 'V', dateCol = 'L'): DispatchRow[] {
   const col = colToIndex('P')
-  const gIdx = groupCol ? colToIndex(groupCol) : -1
+  const cIdx = colToIndex(groupCol)
+  const dIdx = colToIndex(dateCol)
   const rows = readSheet(buf)
   const out: DispatchRow[] = []
   for (const { rowNo, cells } of rows) {
@@ -150,11 +161,10 @@ export function parseZrlek51270(buf: Buffer, groupCol?: string): DispatchRow[] {
     const raw = String(cells[col] ?? '').trim()
     const norm = normalizeDeliveryNo(raw)
     if (!norm) continue
-    const groupKey =
-      gIdx >= 0 && cells[gIdx] != null && String(cells[gIdx]).trim() !== ''
-        ? String(cells[gIdx]).trim()
-        : null
-    out.push({ deliveryNo: norm, rawDeliveryNo: raw, groupKey, rowNo })
+    const customer = String(cells[cIdx] ?? '').trim()
+    const dateKey = normalizeDateKey(cells[dIdx])
+    const groupKey = customer && dateKey ? `${customer}|${dateKey}` : null
+    out.push({ deliveryNo: norm, rawDeliveryNo: raw, customer, groupKey, rowNo })
   }
   return out
 }

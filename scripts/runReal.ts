@@ -60,6 +60,6 @@ const notReceived = results.filter((r) => r.status === 'NOT_RECEIVED')
 if (notReceived.length) {
   console.log(`── 미입고(위배 의심) 표본 (최대 10건 / 총 ${notReceived.length}) ──`)
   for (const r of notReceived.slice(0, 10)) {
-    console.log(`  배달 ${r.rawDeliveryNo} | ${r.product} | ${r.note ?? ''}`)
+    console.log(`  고객 ${r.customer || '-'} | 배달 ${r.rawDeliveryNo} | ${r.product} | ${r.note ?? ''}`)
   }
 }

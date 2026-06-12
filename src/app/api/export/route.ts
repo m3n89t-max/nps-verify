@@ -26,12 +26,12 @@ export async function GET(req: NextRequest) {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('검증결과')
   ws.columns = [
-    { header: '배달번호', key: 'deliveryNo', width: 16 },
-    { header: '원본 배달번호', key: 'rawDeliveryNo', width: 16 },
+    { header: '고객', key: 'customer', width: 16 },
+    { header: '배달번호', key: 'rawDeliveryNo', width: 16 },
     { header: '수거제품', key: 'product', width: 20 },
     { header: '판정', key: 'statusLabel', width: 18 },
     { header: '매칭 배달번호', key: 'matchedDeliveryNo', width: 16 },
-    { header: '비고', key: 'note', width: 44 },
+    { header: '비고', key: 'note', width: 48 },
     { header: '수동보정', key: 'manualStatus', width: 14 },
     { header: '수동메모', key: 'manualNote', width: 30 },
   ]

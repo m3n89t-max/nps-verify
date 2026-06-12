@@ -57,7 +57,8 @@ model DispatchRecord {
   batch      AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
   deliveryNo String // P열 delivery (정규화)
   rawDeliveryNo String
-  groupKey   String? // 동일 고객 묶음 키 (고객 식별 열 — 설정값)
+  customer   String @default("") // V열 Customer 고객명
+  groupKey   String? // 2차 묶음키 = 고객 + G/I date (같은 고객·같은 날)
   rowNo      Int
 
   @@index([batchId, deliveryNo])
@@ -72,6 +73,7 @@ model VerificationResult {
   deliveryNo        String
   rawDeliveryNo     String
   product           String
+  customer          String @default("") // ZRLEK51270 고객명 (위배 의심 고객 식별)
   status            String // MATCHED | MATCHED_OTHER | NOT_RECEIVED | UNKNOWN
   matchedDeliveryNo String? // MATCHED_OTHER 시 실제 입고된 타제품 delivery
   note              String?
