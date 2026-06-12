@@ -1,8 +1,10 @@
 /**
  * 3종 엑셀 파서
- * - NPS:        N열 배달번호, AX열 폐가전 수거여부, AY열 폐가전 수거제품_1
- * - ZLEK50060:  I열 delivery
- * - ZRLEK51270: P열 delivery (+ 고객 그룹 열은 설정값)
+ * - NPS:        E열 센터(제주만), N열 배달번호(734…), AX열 수거여부, AY열 수거제품_1
+ * - ZLEK50060:  I열 Delivery(608…) + J열 Reference(734…, 매칭키), N열 G/R Status
+ * - ZRLEK51270: P열 delivery(734…) + V열 Customer(2차 동일고객 그룹, 기본값)
+ *
+ * 매칭 키 번호대: NPS 배달번호 = ZLEK50060 J열 Reference = ZRLEK51270 P열 (모두 734…)
  *
  * xls/xlsx 모두 지원 (SheetJS)
  */
@@ -52,14 +54,24 @@ export interface NpsRow {
   rowNo: number
 }
 
-const NPS_COL = { delivery: colToIndex('N'), collectYn: colToIndex('AX'), product: colToIndex('AY') }
+const NPS_COL = {
+  center: colToIndex('E'), // 센터 (전국 중 제주만 필터)
+  delivery: colToIndex('N'),
+  collectYn: colToIndex('AX'),
+  product: colToIndex('AY'),
+}
 
-/** NPS 파일 파싱 — 수거여부 "예" + 수거제품 존재 건만 반환 */
+// NPS는 전국 데이터 → 제주 센터만 검증 대상
+const NPS_CENTER = '제주'
+
+/** NPS 파일 파싱 — 센터="제주" + 수거여부 "예" + 수거제품 존재 건만 반환 */
 export function parseNps(buf: Buffer, fileName: string): NpsRow[] {
   const rows = readSheet(buf)
   const out: NpsRow[] = []
   for (const { rowNo, cells } of rows) {
     if (rowNo === 1) continue // 헤더
+    const center = String(cells[NPS_COL.center] ?? '').trim()
+    if (center !== NPS_CENTER) continue // 제주만
     const collectYn = String(cells[NPS_COL.collectYn] ?? '').trim()
     const product = String(cells[NPS_COL.product] ?? '').trim()
     if (!collectYn.includes('예')) continue
@@ -80,21 +92,38 @@ export function parseNps(buf: Buffer, fileName: string): NpsRow[] {
 // ─────────────────────── ZLEK50060 ───────────────────────
 
 export interface SapRow {
-  deliveryNo: string
+  deliveryNo: string // I열 Delivery (입고문서 자체번호, 608…) 정규화
   rawDeliveryNo: string
+  referenceNo: string // J열 Reference Number (원배송 딜리번호, 734…) 정규화 — NPS 배달번호 매칭 키
+  rawReferenceNo: string
+  grStatus: string // N열 G/R Status (입고 완료 여부)
   rowNo: number
 }
 
+/**
+ * ZLEK50060 파싱 — 입고 문서 1행.
+ *   I열 Delivery   = 입고문서 자체번호(608…)
+ *   J열 Reference  = 원배송 딜리번호(734…) — NPS 배달번호(734…)와 같은 번호대라 실제 매칭 키
+ * 실제 입고 완료 판정: N열 G/R Status = "Y" 인 행만 반환.
+ *   (delivery가 있어도 G/R Status 공백/GRNN·수량0 행은 미입고이므로 제외 →
+ *    해당 NPS 건은 NOT_RECEIVED(위배 의심)로 잡힘)
+ */
 export function parseZlek50060(buf: Buffer): SapRow[] {
-  const col = colToIndex('I')
+  const delCol = colToIndex('I')
+  const refCol = colToIndex('J')
+  const grCol = colToIndex('N')
   const rows = readSheet(buf)
   const out: SapRow[] = []
   for (const { rowNo, cells } of rows) {
     if (rowNo === 1) continue
-    const raw = String(cells[col] ?? '').trim()
-    const norm = normalizeDeliveryNo(raw)
-    if (!norm) continue
-    out.push({ deliveryNo: norm, rawDeliveryNo: raw, rowNo })
+    const grStatus = String(cells[grCol] ?? '').trim()
+    if (grStatus.toUpperCase() !== 'Y') continue // 실제 입고 완료 건만
+    const rawDel = String(cells[delCol] ?? '').trim()
+    const rawRef = String(cells[refCol] ?? '').trim()
+    const deliveryNo = normalizeDeliveryNo(rawDel)
+    const referenceNo = normalizeDeliveryNo(rawRef)
+    if (!deliveryNo && !referenceNo) continue
+    out.push({ deliveryNo, rawDeliveryNo: rawDel, referenceNo, rawReferenceNo: rawRef, grStatus, rowNo })
   }
   return out
 }
@@ -109,7 +138,7 @@ export interface DispatchRow {
 }
 
 /**
- * @param groupCol 동일 고객 묶음 열 문자 (예: "C" = 고객명). 미지정 시 그룹 매칭 생략.
+ * @param groupCol 동일 고객 묶음 열 문자 (기본 "V" = Customer). 미지정 시 그룹 매칭 생략.
  */
 export function parseZrlek51270(buf: Buffer, groupCol?: string): DispatchRow[] {
   const col = colToIndex('P')

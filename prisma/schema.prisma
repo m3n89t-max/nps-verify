@@ -35,16 +35,19 @@ model NpsRecord {
   @@index([batchId, deliveryNo])
 }
 
-// SAP ZLEK50060 폐가전 입고
+// SAP ZLEK50060 폐가전 입고 (G/R Status=Y 행만 저장)
 model SapReceipt {
   id         String @id @default(cuid())
   batchId    String
   batch      AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  deliveryNo String // I열 delivery (정규화)
+  deliveryNo String // I열 Delivery 입고문서번호 608… (정규화)
   rawDeliveryNo String
+  referenceNo String @default("") // J열 Reference 원배송 딜리번호 734… (정규화) — NPS 매칭 키
+  rawReferenceNo String @default("")
   rowNo      Int
 
   @@index([batchId, deliveryNo])
+  @@index([batchId, referenceNo])
 }
 
 // SAP ZRLEK51270 배차정보

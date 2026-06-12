@@ -33,8 +33,13 @@ export function verify(
   sapRows: SapRow[],
   dispatchRows: DispatchRow[],
 ): { results: VerifyResult[]; summary: VerifySummary } {
-  // ZLEK50060 delivery 집합
-  const sapSet = new Set(sapRows.map((r) => r.deliveryNo))
+  // 입고 완료(G/R Status=Y) 집합 — I열 Delivery(608…)와 J열 Reference(734…) 모두 포함.
+  // NPS 배달번호(734…)는 통상 J열 Reference로 매칭되며, 608·734 번호대는 겹치지 않아 오매칭 없음.
+  const sapSet = new Set<string>()
+  for (const r of sapRows) {
+    if (r.deliveryNo) sapSet.add(r.deliveryNo)
+    if (r.referenceNo) sapSet.add(r.referenceNo)
+  }
 
   // ZRLEK51270: delivery → groupKey, groupKey → delivery[]
   const deliveryToGroup = new Map<string, string>()

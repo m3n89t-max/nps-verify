@@ -2,8 +2,8 @@
  * 도메인 로직 검증 (CLAUDE.md 2단계)
  * 실행: node --experimental-strip-types scripts/testVerify.ts
  */
-import { verify } from '../src/lib/verifyEngine'
-import { normalizeDeliveryNo, colToIndex } from '../src/lib/excelParser'
+import { verify } from '../src/lib/verifyEngine.ts'
+import { normalizeDeliveryNo, colToIndex } from '../src/lib/excelParser.ts'
 
 let failed = 0
 function expect(name: string, actual: unknown, want: unknown) {
@@ -13,8 +13,10 @@ function expect(name: string, actual: unknown, want: unknown) {
 }
 
 // 열 인덱스
+expect('colToIndex E=4', colToIndex('E'), 4)
 expect('colToIndex N=13', colToIndex('N'), 13)
 expect('colToIndex I=8', colToIndex('I'), 8)
+expect('colToIndex J=9', colToIndex('J'), 9)
 expect('colToIndex P=15', colToIndex('P'), 15)
 expect('colToIndex AX=49', colToIndex('AX'), 49)
 expect('colToIndex AY=50', colToIndex('AY'), 50)
@@ -31,9 +33,11 @@ const nps = [
   { deliveryNo: '300', rawDeliveryNo: '300', collectYn: '예', product: 'TV', sourceFile: 't', rowNo: 4 }, // 미입고
   { deliveryNo: '', rawDeliveryNo: '', collectYn: '예', product: '에어컨', sourceFile: 't', rowNo: 5 }, // UNKNOWN
 ]
+// ZLEK50060: I열 Delivery(608…)은 입고문서 자체번호, J열 Reference(734…)가 NPS 매칭 키.
+// 아래 deliveryNo(I)는 NPS와 안 겹치고, referenceNo(J)로만 매칭되어야 함.
 const sap = [
-  { deliveryNo: '100', rawDeliveryNo: '0000000100', rowNo: 2 },
-  { deliveryNo: '201', rawDeliveryNo: '201', rowNo: 3 }, // 고객B의 다른 제품
+  { deliveryNo: '6080001', rawDeliveryNo: '6080001', referenceNo: '100', rawReferenceNo: '0000000100', grStatus: 'Y', rowNo: 2 }, // J=100 → 직접 매칭
+  { deliveryNo: '6080002', rawDeliveryNo: '6080002', referenceNo: '201', rawReferenceNo: '201', grStatus: 'Y', rowNo: 3 }, // J=201 → 고객B 타제품
 ]
 const dispatch = [
   { deliveryNo: '200', rawDeliveryNo: '200', groupKey: '고객B', rowNo: 2 },

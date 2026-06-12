@@ -20,7 +20,8 @@ const UPLOAD_DIR = path.join(process.cwd(), 'uploads')
 export async function POST(req: NextRequest) {
   try {
     const form = await req.formData()
-    const groupCol = (form.get('groupCol') as string | null)?.trim() || undefined
+    // 2차 동일고객 그룹 열: 기본 V(Customer)
+    const groupCol = (form.get('groupCol') as string | null)?.trim() || 'V'
 
     // ── NPS 파일들 ──
     const npsBuffers: { name: string; buf: Buffer }[] = []
@@ -91,7 +92,14 @@ export async function POST(req: NextRequest) {
     }
     for (const part of chunked(sapRows)) {
       await prisma.sapReceipt.createMany({
-        data: part.map((r) => ({ batchId: batch.id, ...r })),
+        data: part.map((r) => ({
+          batchId: batch.id,
+          deliveryNo: r.deliveryNo,
+          rawDeliveryNo: r.rawDeliveryNo,
+          referenceNo: r.referenceNo,
+          rawReferenceNo: r.rawReferenceNo,
+          rowNo: r.rowNo,
+        })),
       })
     }
     for (const part of chunked(dispatchRows)) {

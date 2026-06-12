@@ -43,7 +43,7 @@ export default function Home() {
   const [npsFiles, setNpsFiles] = useState<FileList | null>(null)
   const [sapFile, setSapFile] = useState<File | null>(null)
   const [dispatchFile, setDispatchFile] = useState<File | null>(null)
-  const [groupCol, setGroupCol] = useState('')
+  const [groupCol, setGroupCol] = useState('V')
 
   // 상태
   const [analyzing, setAnalyzing] = useState(false)
@@ -200,7 +200,7 @@ export default function Home() {
         <h2 className="font-semibold">② SAP 데이터</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
-            <span className="block text-gray-600">ZLEK50060 (폐가전 입고, I열 delivery)</span>
+            <span className="block text-gray-600">ZLEK50060 (폐가전 입고, J열 Reference·G/R Status=Y)</span>
             <input
               type="file"
               accept=".xlsx,.xls,.csv"
@@ -218,7 +218,7 @@ export default function Home() {
         </div>
         <label className="block text-sm">
           <span className="text-gray-600">
-            ZRLEK51270 동일 고객 묶음 열 (예: C — 고객명/주문번호 열, 2차 매칭용)
+            ZRLEK51270 동일 고객 묶음 열 (기본 V — Customer 고객명, 2차 매칭용)
           </span>
           <input
             className="ml-2 w-16 rounded border px-2 py-1 uppercase"
