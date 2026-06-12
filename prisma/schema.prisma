@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// 분석 배치 (3종 파일 업로드 1회 = 1배치)
+model AnalysisBatch {
+  id               String   @id @default(cuid())
+  createdAt        DateTime @default(now())
+  npsFileNames     String // 콤마 구분 (날짜별 다수 파일)
+  sapFileName      String // ZLEK50060
+  dispatchFileName String // ZRLEK51270
+
+  npsRecords      NpsRecord[]
+  sapReceipts     SapReceipt[]
+  dispatchRecords DispatchRecord[]
+  results         VerificationResult[]
+}
+
+// NPS 설문 — 수거여부 "예" 건만 저장
+model NpsRecord {
+  id         String  @id @default(cuid())
+  batchId    String
+  batch      AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  deliveryNo String // N열 배달번호 (정규화: 숫자만, 선행 0 제거)
+  rawDeliveryNo String // 원본 값
+  collectYn  String // AX열 폐가전 수거여부
+  product    String // AY열 폐가전 수거제품_1
+  sourceFile String // 출처 파일명
+  rowNo      Int    // 원본 행 번호
+
+  @@index([batchId, deliveryNo])
+}
+
+// SAP ZLEK50060 폐가전 입고
+model SapReceipt {
+  id         String @id @default(cuid())
+  batchId    String
+  batch      AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  deliveryNo String // I열 delivery (정규화)
+  rawDeliveryNo String
+  rowNo      Int
+
+  @@index([batchId, deliveryNo])
+}
+
+// SAP ZRLEK51270 배차정보
+model DispatchRecord {
+  id         String  @id @default(cuid())
+  batchId    String
+  batch      AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  deliveryNo String // P열 delivery (정규화)
+  rawDeliveryNo String
+  groupKey   String? // 동일 고객 묶음 키 (고객 식별 열 — 설정값)
+  rowNo      Int
+
+  @@index([batchId, deliveryNo])
+  @@index([batchId, groupKey])
+}
+
+// 검증 결과 (NPS 수거"예" 건당 1행)
+model VerificationResult {
+  id                String  @id @default(cuid())
+  batchId           String
+  batch             AnalysisBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  deliveryNo        String
+  rawDeliveryNo     String
+  product           String
+  status            String // MATCHED | MATCHED_OTHER | NOT_RECEIVED | UNKNOWN
+  matchedDeliveryNo String? // MATCHED_OTHER 시 실제 입고된 타제품 delivery
+  note              String?
+  manualStatus      String? // 수동 보정값 (status 덮어씀)
+  manualNote        String?
+
+  @@index([batchId, status])
+}

@@ -1,0 +1,137 @@
+# CLAUDE.md
+
+## 프로젝트 개요
+폐가전 회수여부 검증 시스템 (NPS × SAP 교차 검증).
+고객만족도(NPS) 설문에서 "폐가전을 수거했다"고 응답한 고객이
+SAP 상 실제 입고 처리되었는지 3종 데이터를 교차 분석한다.
+미입고 시 **정도물류 위배 의심** 건으로 분류하여 확인 리스트를 출력한다.
+
+---
+
+## 데이터 소스 (3종)
+
+### 1. NPS 설문 엑셀
+- 출처: `capi.kmaresearch.co.kr/survey/20230215/page/login.asp`
+- **자동 다운로드**: 웹 UI에 ID/PW 입력창 제공 → 입력 시 서버가 사이트 로그인 후 날짜별 엑셀 전부 자동 다운로드
+- **N열** = `배달번호` (매칭 키)
+- **AX열** = `폐가전 수거여부` / **AY열** = `폐가전 수거제품_1`
+- 추출 조건: 수거여부 = **"예"** AND 수거제품 값 존재
+
+### 2. SAP ZLEK50060 (폐가전 입고 리스트)
+- 플랜트 **L106**, 기간 = 당월 1일 ~ 현재, **Overall** 선택 후 F8 → 다운로드
+- **I열** = `delivery` (매칭 키)
+- 다운로드는 사용자 제공 VBS 또는 수동 → 엑셀 업로드
+
+### 3. SAP ZRLEK51270 (배차정보)
+- 고객별 배달 제품 목록 (1고객 다수 제품 가능)
+- **P열** = `delivery` (매칭 키)
+- 기사가 폐가전 수거를 **다른 배달 제품에 등록**했을 수 있음 → 2차 검증용
+
+> 3개 파일을 한 화면에서 동시 업로드하여 분석 시작한다.
+
+---
+
+## 검증 로직 (핵심 도메인 규칙)
+
+### 매칭 키 (배달번호 = delivery)
+| 파일 | 열 | 컬럼명 |
+|------|----|--------|
+| NPS | N | 배달번호 |
+| ZLEK50060 | I | delivery |
+| ZRLEK51270 | P | delivery |
+
+### 단계
+1. **1차 매칭**: NPS 수거"예" 건의 배달번호(N) ↔ ZLEK50060 delivery(I)
+2. **2차 매칭**: 1차 미매칭 건 → ZRLEK51270(P)에서 동일 고객의 **다른 배달 제품** delivery를 찾아 ZLEK50060 재조회
+3. **최종 판정**: 2차에도 미매칭 → 정도물류 위배 의심
+
+### 판정 상태
+| 상태 | 의미 |
+|------|------|
+| `MATCHED` | 정상 입고 확인 |
+| `MATCHED_OTHER` | 동일 고객 타제품에 수거 등록됨 (정상) |
+| `NOT_RECEIVED` | NPS 수거"예"인데 SAP 미입고 → **위배 의심, 확인 필요** |
+| `UNKNOWN` | 매칭 불가 (주문번호 누락 등) → 수동 보정 |
+
+---
+
+## 구현 규칙
+- 분석/판정 로직은 **서버에서만** 수행
+- 업로드 원본 파일 반드시 저장 (재현 가능해야 함)
+- 매칭 실패는 `UNKNOWN` 처리 후 수동 보정 UI 제공
+- 결과는 엑셀로 내보내기 가능해야 함 (확인 필요 리스트)
+- SAP 자동화(VBS)는 사용자가 제작·제공 → 시스템은 결과 엑셀 처리만 담당
+
+---
+
+## 기술 스택 (dispatch와 동일)
+- Next.js 16 + TypeScript + Tailwind CSS 4
+- Prisma + **SQLite** (파일 DB — USB 이동 가능)
+- exceljs (엑셀 파싱/생성), iconv-lite
+
+---
+
+## 운영 환경 — USB / 보안PC
+- 프로젝트 전체를 **USB에 저장**, 보안PC에 복사하여 실행
+- **상대경로만 사용**, 절대경로 금지
+- **외부 CDN 금지** — 모든 자산 로컬 번들 (보안PC 오프라인 가능성)
+- DB는 `prisma/*.db` 단일 파일 — USB 백업 bat 제공 (`DB백업_USB.bat` 방식)
+- NPS ID/PW는 `.env` 저장이 아닌 **웹 UI 입력창**으로 받아 세션 중에만 사용 (보안PC 고려)
+- NPS 자동 다운로드는 인터넷 가능 PC에서 실행, 보안PC에서는 엑셀 수동 업로드 폴백 지원
+
+---
+
+## 코딩 후 검증 프로세스
+
+### 1단계 — 타입 체크
+```bash
+node node_modules/typescript/bin/tsc --noEmit
+```
+
+### 2단계 — 도메인 로직 검증 (매칭 판정 테스트 케이스)
+```
+# NPS"예" + ZLEK50060 입고      → MATCHED
+# NPS"예" + 타제품으로 입고      → MATCHED_OTHER
+# NPS"예" + 입고 없음            → NOT_RECEIVED
+# 주문번호 없음                  → UNKNOWN
+# NPS"아니오"                    → 분석 제외
+```
+
+### 3단계 — 빌드 확인
+```bash
+node node_modules/next/dist/bin/next build
+```
+
+---
+
+## .gitignore 필수 항목
+```
+node_modules/
+.next/
+.env
+*.db
+*.log
+uploads/
+```
+
+---
+
+## GitHub 저장소
+- Remote: `https://github.com/m3n89t-max/nps-verify.git`
+- Branch: main
+- `.env`, `*.db`, `uploads/` 절대 커밋 금지
+
+```bash
+git init
+git remote add origin https://github.com/m3n89t-max/nps-verify.git
+git branch -M main
+git add -A
+git commit -m "init: 폐가전 회수 검증 시스템 초기 구성"
+git push -u origin main
+```
+
+---
+
+## 미확정 사항 (개발 전 확인)
+- [ ] NPS 사이트 다운로드 페이지 구조 확인 (로그인 폼 필드명, 엑셀 링크 형식) → 자동화 구현
+- [ ] 엑셀 샘플 3종으로 컬럼 위치 실측 검증 (N/I/P열)
