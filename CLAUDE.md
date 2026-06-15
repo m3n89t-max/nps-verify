@@ -82,12 +82,28 @@ SAP 상 실제 입고 처리되었는지 3종 데이터를 교차 분석한다.
 ---
 
 ## 운영 환경 — USB / 보안PC
-- 프로젝트 전체를 **USB에 저장**, 보안PC에 복사하여 실행
 - **상대경로만 사용**, 절대경로 금지
 - **외부 CDN 금지** — 모든 자산 로컬 번들 (보안PC 오프라인 가능성)
 - DB는 `prisma/*.db` 단일 파일 — USB 백업 bat 제공 (`DB백업_USB.bat` 방식)
 - NPS ID/PW는 `.env` 저장이 아닌 **웹 UI 입력창**으로 받아 세션 중에만 사용 (보안PC 고려)
-- NPS 자동 다운로드는 인터넷 가능 PC에서 실행, 보안PC에서는 엑셀 수동 업로드 폴백 지원
+- NPS 자동 다운로드는 미사용 권장 → **3종 엑셀 수동 다운로드 후 업로드** (보안PC 오프라인)
+
+### 배포 방식 — 슬림 standalone (권장)
+- 전체 `node_modules`(~800MB) 대신 **프로덕션 빌드 standalone 번들(~120-200MB)**만 보안PC로 이동
+- `next.config.ts`: `output:'standalone'` + `outputFileTracingRoot`(상위 stray lockfile 회피) +
+  Prisma 런타임 패키지만 명시 포함(studio-core·engines·dev 제외)
+- **`배포패키지_생성.bat`** 실행 → 빌드 + 슬림 패키지(`.\배포` 또는 인자로 `D:\폐가전검증_실행`) 생성
+- 보안PC: 배포 폴더 복사 후 **`실행.bat`**(`node server.js`, 포트 3000) 더블클릭 (Node.js LTS 필요)
+- 검증됨: 슬림 번들에서 홈·`/api/results`(Prisma DB 쿼리) 정상 동작
+- 개발/재빌드는 인터넷 PC에서 (full `node_modules` 필요). 소스는 git 보관.
+
+### 실행 스크립트
+| 스크립트 | 용도 |
+|----------|------|
+| `배포패키지_생성.bat` | 슬림 standalone 배포 패키지 생성 (빌드 포함) |
+| `배포_실행.bat`(→배포폴더 `실행.bat`) | 보안PC 슬림 실행 (`node server.js`) |
+| `보안PC_실행.bat` | (대안) full 프로젝트 dev 모드 실행 |
+| `USB_전체백업.bat` / `DB백업_USB.bat` | full 프로젝트·DB USB 백업 |
 
 ---
 

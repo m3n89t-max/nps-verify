@@ -5,3 +5,6 @@ node_modules/
 *.log
 uploads/
 tsconfig.tsbuildinfo
+배포/
+배포*/
+dist/
